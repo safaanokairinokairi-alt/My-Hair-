@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خُصلة | مستشارك الذكي للعناية بالشعر</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            cream: { 50: '#FDFCF9', 100: '#F7F4ED', 200: '#EDE6D8' },
+            sage: { 50: '#F2F7F4', 100: '#E1EDE5', 200: '#C3DBC9', 500: '#4A7C59', 600: '#3B6648', 700: '#2E5038' },
+            terracotta: { 50: '#FDF5F2', 100: '#FAE7DF', 500: '#C86D51', 600: '#B0573C' },
+            espresso: { 800: '#2D241E', 900: '#1F1814' }
+          }
+        }
+      }
+    };
+  </script>
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    body { font-family: 'Cairo', system-ui, -apple-system, sans-serif; background-color: #FDFCF9; color: #2D241E; }
+    @keyframes scrunchMove { 0%, 100% { transform: translateY(8px) scaleY(1); } 50% { transform: translateY(-6px) scaleY(0.92); } }
+    @keyframes glideDown { 0% { transform: translateY(-10px); opacity: 0.4; } 50% { transform: translateY(8px); opacity: 1; } 100% { transform: translateY(-10px); opacity: 0.4; } }
+    @keyframes gentlePulse { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.07); opacity: 1; } }
+    @keyframes waveRise { 0% { transform: translateY(6px); opacity: 0.3; } 50% { transform: translateY(-6px); opacity: 1; } 100% { transform: translateY(6px); opacity: 0.3; } }
+    @keyframes dropBounce { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(5px); } }
+    @keyframes spinSoft { 0% { transform: rotate(0deg); } 50% { transform: rotate(12deg); } 100% { transform: rotate(0deg); } }
+
+    .anim-scrunch { animation: scrunchMove 2s ease-in-out infinite; transform-origin: center; }
+    .anim-glide { animation: glideDown 2.2s ease-in-out infinite; }
+    .anim-pulse { animation: gentlePulse 2.4s ease-in-out infinite; transform-origin: center; }
+    .anim-wave { animation: waveRise 1.8s ease-in-out infinite; }
+    .anim-drop { animation: dropBounce 1.6s ease-in-out infinite; }
+    .anim-spin-soft { animation: spinSoft 2.5s ease-in-out infinite; transform-origin: center; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+    const STORAGE_KEY = 'khosla_hair_app_v1';
+
+    const DEFAULT_DATA = {
+      profile: {
+        hairType: '',
+        porosity: '',
+        density: '',
+        strandWidth: 'medium',
+        faceShape: '',
+        length: '',
+        goals: [],
+        completedOnboarding: false,
+        visionNotes: '',
+      },
+      ownedTools: [],
+      experienceLogs: [],
+      routineChecks: {},
+      chatHistory: [],
+      settings: {
+        geminiApiKey: '',
+        geminiModel: 'gemini-2.5-flash',
+      }
+    };
+
+    const HAIR_TYPES = [
+      { id: 'straight', label: 'أملس (Type 1)', desc: 'ينسدل باستقامة من الجذور للأطراف دون تموجات واضحة.', icon: '📏' },
+      { id: 'wavy', label: 'مموج (Type 2)', desc: 'تموجات بشكل حرف S خفيف إلى متوسط، يميل للهيشان عند الرطوبة.', icon: '〰️' },
+      { id: 'curly', label: 'كيرلي / مجعد (Type 3)', desc: 'حلقات لولبية واضحة ومحددة تتراوح بين الواسعة والضيقة.', icon: '🌀' },
+      { id: 'coily', label: 'أفرو / كينكي (Type 4)', desc: 'لفات ضيقة جداً أو متعرجة (Z)، كثيفة وحساسة للجفاف.', icon: '➰' },
+      { id: 'unsure', label: 'غير متأكد (تحليل بالصورة)', desc: 'سنستخدم التحليل بالصورة أو الأسئلة المساندة.', icon: '📸' },
+    ];
+
+    const POROSITY_OPTIONS = [
+      { id: 'low', label: 'مسامية منخفضة', desc: 'يحتاج وقتاً ليتبلل ويجف، وتميل المنتجات للتراكم على سطحه.' },
+      { id: 'medium', label: 'مسامية متوسطة', desc: 'يمتص الماء والمرطبات بتوازن جيد.' },
+      { id: 'high', label: 'مسامية عالية', desc: 'يتبلل ويجف بسرعة، ويميل للهيشان والتقصف.' },
+      { id: 'unsure', label: 'غير متأكد', desc: 'روتين متوازن مع اختبار بسيط.' },
+    ];
+
+    const DENSITY_OPTIONS = [
+      { id: 'low', label: 'كثافة خفيفة', desc: 'تظهر فروة الرأس بسهولة عند فرق الشعر.' },
+      { id: 'medium', label: 'كثافة متوسطة', desc: 'توازن جيد بين الكثافة والفروة.' },
+      { id: 'high', label: 'كثافة عالية', desc: 'شعر غزير جداً.' },
+    ];
+
+    const FACE_SHAPES = [
+      { id: 'oval', label: 'بيضاوي', desc: 'متوازن وتناسبه أغلب القصات.' },
+      { id: 'round', label: 'دائري', desc: 'الاستفادة من الحجم العلوي والغرة الطويلة.' },
+      { id: 'square', label: 'مربع', desc: 'تدرجات ناعمة تخفف زوايا الفك.' },
+      { id: 'heart', label: 'قلب', desc: 'خصلات توازن عرض الجبهة عند الذقن.' },
+      { id: 'oblong', label: 'مستطيل / طويل', desc: 'حجم جانبي أو غرة خفيفة.' },
+      { id: 'unsure', label: 'غير متأكد', desc: 'يمكن تحديده لاحقاً.' },
+    ];
+
+    const LENGTH_OPTIONS = [
+      { id: 'short', label: 'قصير جداً' },
+      { id: 'bob', label: 'لحد الذقن' },
+      { id: 'shoulder', label: 'لحد الأكتاف' },
+      { id: 'midback', label: 'متوسط' },
+      { id: 'long', label: 'طويل جداً' },
+    ];
+
+    const GOAL_OPTIONS = [
+      { id: 'frizz', label: 'تقليل الهيشان', icon: '✨' },
+      { id: 'definition', label: 'تحديد الكيرلي', icon: '🌀' },
+      { id: 'hydration', label: 'ترطيب عميق', icon: '💧' },
+      { id: 'volume', label: 'زيادة الحجم', icon: '🌿' },
+      { id: 'length', label: 'تطويل وتقوية', icon: '📏' },
+      { id: 'scalp', label: 'توازن الفروة', icon: '🫧' },
+      { id: 'repair', label: 'إصلاح التلف', icon: '🛡️' },
+    ];
+
+    const TOOLS_CATALOG = [
+      { id: 'wide_comb', name: 'مشط واسع الأسنان', desc: 'لفك التشابك بلطف.', alternative: 'فك التشابك بالأصابع مع بلسم وماء وفير.', priorityFn: () => 'essential' },
+      { id: 'silk_bonnet', name: 'غطاء أو وسادة حرير/ساتان', desc: 'يقلل الاحتكاك الليلي.', alternative: 'وشاح ساتان ملفوف حول الوسادة أو ضفيرة مرتخية.', priorityFn: () => 'essential' },
+      { id: 'microfiber_towel', name: 'منشفة مايكروفايبر', desc: 'تمتص الماء دون نفش.', alternative: 'تيشيرت قطني 100% ناعم للضغط واللف.', priorityFn: () => 'essential' },
+      { id: 'bouncing_brush', name: 'فرشاة Bouncing / Denman', desc: 'تحديد الخصلات وتوزيع الكريم.', alternative: 'لف الخصلات بالإصبع (Finger Coiling).', priorityFn: (p) => (p.hairType === 'curly' || p.hairType === 'coily') ? 'essential' : 'optional' },
+      { id: 'diffuser', name: 'مجفف مع ديفيوزر', desc: 'تجفيف متوازن للتموجات.', alternative: 'تجفيف بالهواء الطبيعي أو Micro-Plopping.', priorityFn: (p) => (p.hairType === 'wavy' || p.hairType === 'curly' || p.hairType === 'coily') ? 'recommended' : 'optional' },
+      { id: 'heat_cap', name: 'كاب حراري للماسك', desc: 'يفتح المسام للترطيب العميق.', alternative: 'كيس استحمام + منشفة دافئة 15 دقيقة.', priorityFn: (p) => p.porosity === 'low' ? 'essential' : 'optional' },
+    ];
+
+    function TechniqueIllustration({ type }) {
+      const icons = { sectioning: '✂️', scrunching: '🙌', praying_hands: '🙏', squish_to_condish: '💧', diffusing: '🌬️', plopping: '🧣', pineapple_sleep: '🌙', scalp_massage: '💆‍♀️', face_framing: '✨' };
+      return (
+        <div className="w-full sm:w-28 h-24 rounded-xl bg-sage-50 border border-cream-200 flex items-center justify-center text-4xl shrink-0 anim-pulse">
+          {icons[type] || '🌿'}
+        </div>
+      );
+    }
+
+    function generatePersonalizedRoutine(profile) {
+      const isLow = profile.porosity === 'low';
+      const isHigh = profile.porosity === 'high';
+      const isTextured = ['wavy', 'curly', 'coily'].includes(profile.hairType);
+
+      return {
+        washDay: [
+          { id: 'w1', title: '1. تحضير الفروة', badge: isLow ? 'مسامية منخفضة' : 'تنظيف', technique: 'scalp_massage', summary: 'تدليك لطيف بأطراف الأصابع قبل الغسيل.', tip: isHigh ? 'يمكن إضافة Pre-Poo خفيف لحماية الأطراف.' : 'تجنب الأظافر.' },
+          { id: 'w2', title: '2. ترطيب وفك تشابك', badge: 'Squish', technique: 'squish_to_condish', summary: 'فك التشابك من الأطراف للأعلى مع البلسم.', tip: isLow ? 'استخدم ماءً دافئاً أو حرارة خفيفة.' : 'اشطف بماء فاتر.' },
+          { id: 'w3', title: '3. تصفيف وتحديد', badge: isTextured ? 'Scrunch' : 'تنعيم', technique: isTextured ? 'scrunching' : 'praying_hands', summary: isTextured ? 'اضغط الخصلات للأعلى لتشكيل التموجات.' : 'مرر سيروماً خفيفاً من الأعلى للأسفل.', tip: 'لا تلمس الشعر حتى يبدأ بالجفاف.' },
+        ],
+        daily: [
+          { id: 'd1', title: '1. إنعاش سريع', badge: '3 دقائق', technique: 'praying_hands', summary: 'رذاذ ماء خفيف أو لمسة ليف-إن على الأطراف.', tip: 'تجنب إغراق الشعر بالماء يومياً.' },
+          { id: 'd2', title: '2. تنسيق إطار الوجه', badge: 'حسب شكل الوجه', technique: 'face_framing', summary: 'تثبيت الخصلات الأمامية بلطف لتناسب ملامحك.', tip: 'يمكن استخدام مشبك ناعم مؤقت.' },
+        ],
+        night: [
+          { id: 'n1', title: '1. حماية ليلية', badge: 'أساسي', technique: 'pineapple_sleep', summary: 'ربطة أناناس مرتخية أو ضفيرة غير مشدودة.', tip: 'لا تنم بشعر مبلل.' },
+        ]
+      };
+    }
+
+    const HAIR_KEYWORDS = ['شعر', 'فروة', 'كيرلي', 'مموج', 'مسامية', 'كثافة', 'تساقط', 'قشرة', 'هيشان', 'نفشة', 'تقصف', 'شامبو', 'بلسم', 'ماسك', 'زيت', 'بروتين', 'ديفيوزر', 'بونيه', 'hair', 'curly', 'porosity', 'bouncing'];
+    function isHairRelatedQuery(text) {
+      const lower = text.toLowerCase().trim();
+      if (!lower) return false;
+      return HAIR_KEYWORDS.some(k => lower.includes(k)) || lower.length < 35;
+    }
+
+    function buildProfileContextString(data) {
+      const p = data.profile;
+      const typeLabel = HAIR_TYPES.find(t => t.id === p.hairType)?.label || 'غير محدد';
+      const porLabel = POROSITY_OPTIONS.find(t => t.id === p.porosity)?.label || 'غير محدد';
+      const denLabel = DENSITY_OPTIONS.find(t => t.id === p.density)?.label || 'غير محدد';
+      const faceLabel = FACE_SHAPES.find(t => t.id === p.faceShape)?.label || 'غير محدد';
+      const lenLabel = LENGTH_OPTIONS.find(t => t.id === p.length)?.label || 'غير محدد';
+      const goalsText = (p.goals || []).map(g => GOAL_OPTIONS.find(o => o.id === g)?.label).filter(Boolean).join('، ') || 'غير محددة';
+      const ownedNames = (data.ownedTools || []).map(id => TOOLS_CATALOG.find(t => t.id === id)?.name).filter(Boolean).join('، ') || 'لا يوجد أدوات مسجلة بعد';
+      const logsText = (data.experienceLogs || []).slice(-12).map(l => {
+        const ratingLabel = l.rating === 'good' ? 'ممتاز' : (l.rating === 'bad' ? 'لم يناسبني' : 'متوسط');
+        return `- [${l.date}] (${ratingLabel}) ${l.note}`;
+      }).join('\n') || 'لا توجد سجلات سابقة';
+
+      return `ملف المستخدم: النوع=${typeLabel}، المسامية=${porLabel}، الكثافة=${denLabel}، الوجه=${faceLabel}، الطول=${lenLabel}، الأهداف=${goalsText}.
+ملاحظات الصورة: ${p.visionNotes || 'لا يوجد'}.
+الأدوات المتوفرة: ${ownedNames}.
+سجل التجارب:\n${logsText}`;
+    }
+
+    async function callGeminiHairAssistant({ apiKey, model, profileContext, messages, imageBase64, imageMimeType }) {
+      const cleanKey = (apiKey || '').trim();
+      const targetModel = (model || 'gemini-2.5-flash').trim();
+      if (!cleanKey) {
+        return 'أضيفي مفتاح Gemini API المجاني من تبويب **الإعدادات** لتفعيل الرد الذكي وتحليل الصور. (حالياً يمكنك تصفح الروتين ومقارنة الأدوات محلياً).';
+      }
+
+      const systemPrompt = `أنت "خُصلة"، مساعد ذكي متخصص حصراً في العناية بالشعر وتصفيفه.
+التزم تماماً بما يلي:
+1. إذا كان السؤال خارج مجال الشعر، اعتذر بلطف وأعد النقاش لموضوع الشعر.
+2. استخدم سياق المستخدم التالي لتخصيص النصيحة:\n${profileContext}
+3. اطرح سؤال متابعة واحداً أو اثنين عند الحاجة لرفع الدقة.`;
+
+      const contents = messages.slice(-8).map((m, idx, arr) => {
+        const parts = [{ text: m.text }];
+        if (idx === arr.length - 1 && m.role === 'user' && imageBase64) {
+          parts.unshift({ inlineData: { mimeType: imageMimeType || 'image/jpeg', data: imageBase64 } });
+        }
+        return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+      });
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error?.message || `خطأ HTTP ${res.status}`);
+      }
+      return data?.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || 'لم أتمكن من استخراج رد واضح.';
+    }
+
+    function App() {
+      const [data, setData] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          return saved ? { ...DEFAULT_DATA, ...saved, profile: { ...DEFAULT_DATA.profile, ...(saved.profile || {}) }, settings: { ...DEFAULT_DATA.settings, ...(saved.settings || {}) } } : DEFAULT_DATA;
+        } catch {
+          return DEFAULT_DATA;
+        }
+      });
+
+      const [tab, setTab] = useState('routine');
+      const [chatInput, setChatInput] = useState('');
+      const [chatLoading, setChatLoading] = useState(false);
+      const [pendingImage, setPendingImage] = useState(null);
+      const [logNote, setLogNote] = useState('');
+      const [logRating, setLogRating] = useState('good');
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+      }, [data]);
+
+      const routine = useMemo(() => generatePersonalizedRoutine(data.profile), [data.profile]);
+
+      const updateProfile = (patch) => setData(prev => ({ ...prev, profile: { ...prev.profile, ...patch } }));
+      const toggleGoal = (id) => {
+        const goals = data.profile.goals || [];
+        updateProfile({ goals: goals.includes(id) ? goals.filter(g => g !== id) : [...goals, id] });
+      };
+      const toggleTool = (id) => {
+        setData(prev => ({
+          ...prev,
+          ownedTools: prev.ownedTools.includes(id) ? prev.ownedTools.filter(t => t !== id) : [...prev.ownedTools, id]
+        }));
+      };
+      const toggleCheck = (key) => {
+        setData(prev => ({ ...prev, routineChecks: { ...prev.routineChecks, [key]: !prev.routineChecks[key] } }));
+      };
+
+      const handleImageFile = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const base64 = String(reader.result).split(',')[1] || '';
+          setPendingImage({ base64, mimeType: file.type || 'image/jpeg', preview: reader.result });
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const sendChat = async () => {
+        const text = chatInput.trim();
+        if (!text && !pendingImage) return;
+
+        if (!isHairRelatedQuery(text) && !pendingImage) {
+          setData(prev => ({
+            ...prev,
+            chatHistory: [
+              ...prev.chatHistory,
+              { role: 'user', text },
+              { role: 'assistant', text: 'أنا مخصصة حصراً لأسئلة العناية بالشعر وتصفيفه 🌿 اسأليني عن المسامية، الروتين، أو الأدوات مثل Bouncing Brush.' }
+            ]
+          }));
+          setChatInput('');
+          return;
+        }
+
+        const nextHistory = [...data.chatHistory, { role: 'user', text: text || 'حلّلي صورة شعري', imagePreview: pendingImage?.preview }];
+        setData(prev => ({ ...prev, chatHistory: nextHistory }));
+        setChatInput('');
+        setChatLoading(true);
+
+        try {
+          const reply = await callGeminiHairAssistant({
+            apiKey: data.settings.geminiApiKey,
+            model: data.settings.geminiModel,
+            profileContext: buildProfileContextString(data),
+            messages: nextHistory,
+            imageBase64: pendingImage?.base64,
+            imageMimeType: pendingImage?.mimeType,
+          });
+          setData(prev => ({ ...prev, chatHistory: [...nextHistory, { role: 'assistant', text: reply }] }));
+        } catch (err) {
+          setData(prev => ({ ...prev, chatHistory: [...nextHistory, { role: 'assistant', text: `تعذر الاتصال بـ Gemini: ${err.message}` }] }));
+        } finally {
+          setPendingImage(null);
+          setChatLoading(false);
+        }
+      };
+
+      const addLog = (e) => {
+        e.preventDefault();
+        if (!logNote.trim()) return;
+        const entry = { date: new Date().toLocaleDateString('ar-MA'), rating: logRating, note: logNote.trim() };
+        setData(prev => ({ ...prev, experienceLogs: [...prev.experienceLogs, entry] }));
+        setLogNote('');
+      };
+
+      return (
+        <div className="min-h-screen bg-cream-50 text-espresso-800">
+          <header className="sticky top-0 z-20 bg-cream-50/95 backdrop-blur border-b border-cream-200">
+            <div className="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-extrabold text-sage-700">خُصلة</h1>
+                <p className="text-xs text-espresso-800/70">مستشارك الذكي للعناية بالشعر (حفظ محلي مجاني)</p>
+              </div>
+              <nav className="flex flex-wrap gap-1.5">
+                {[
+                  ['quiz', 'التشخيص'],
+                  ['routine', 'الروتين'],
+                  ['tools', 'الأدوات'],
+                  ['chat', 'شات الشعر'],
+                  ['history', 'السجل'],
+                  ['settings', 'الإعدادات'],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    onClick={() => setTab(id)}
+                    className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition ${tab === id ? 'bg-sage-600 text-white' : 'bg-cream-100 hover:bg-sage-100'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
+            </div>
+          </header>
+
+          <main className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+            {tab === 'quiz' && (
+              <section className="bg-white rounded-2xl border border-cream-200 p-5 space-y-5 shadow-sm">
+                <h2 className="text-lg font-bold text-sage-700">استبيان تحديد نوع الشعر وشكل الوجه</h2>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {HAIR_TYPES.map(t => (
+                    <button key={t.id} onClick={() => updateProfile({ hairType: t.id })} className={`p-3 rounded-xl border text-right ${data.profile.hairType === t.id ? 'border-sage-600 bg-sage-50' : 'border-cream-200'}`}>
+                      <div className="font-bold">{t.icon} {t.label}</div>
+                      <div className="text-xs text-espresso-800/70 mt-1">{t.desc}</div>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-sm font-bold mb-1">المسامية</label>
+                    <select value={data.profile.porosity} onChange={e => updateProfile({ porosity: e.target.value })} className="w-full rounded-xl border border-cream-200 p-2.5 bg-cream-50">
+                      <option value="">اختر...</option>
+                      {POROSITY_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold mb-1">الكثافة</label>
+                    <select value={data.profile.density} onChange={e => updateProfile({ density: e.target.value })} className="w-full rounded-xl border border-cream-200 p-2.5 bg-cream-50">
+                      <option value="">اختر...</option>
+                      {DENSITY_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold mb-1">شكل الوجه</label>
+                    <select value={data.profile.faceShape} onChange={e => updateProfile({ faceShape: e.target.value })} className="w-full rounded-xl border border-cream-200 p-2.5 bg-cream-50">
+                      <option value="">اختر...</option>
+                      {FACE_SHAPES.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-sm font-bold mb-2">الأهداف</div>
+                  <div className="flex flex-wrap gap-2">
+                    {GOAL_OPTIONS.map(g => (
+                      <button key={g.id} onClick={() => toggleGoal(g.id)} className={`px-3 py-1.5 rounded-full text-sm border ${(data.profile.goals || []).includes(g.id) ? 'bg-terracotta-500 text-white border-terracotta-500' : 'bg-cream-50 border-cream-200'}`}>
+                        {g.icon} {g.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button onClick={() => { updateProfile({ completedOnboarding: true }); setTab('routine'); }} className="px-5 py-2.5 rounded-xl bg-sage-600 text-white font-bold hover:bg-sage-700">
+                  حفظ وتوليد الروتين
+                </button>
+              </section>
+            )}
+
+            {tab === 'routine' && (
+              <section className="space-y-5">
+                {[['washDay', 'روتين يوم الغسيل'], ['daily', 'الروتين اليومي'], ['night', 'الحماية الليلية']].map(([key, title]) => (
+                  <div key={key} className="bg-white rounded-2xl border border-cream-200 p-5 space-y-3 shadow-sm">
+                    <h2 className="text-lg font-bold text-sage-700">{title}</h2>
+                    {routine[key].map(step => {
+                      const checkKey = `${key}_${step.id}`;
+                      const checked = !!data.routineChecks[checkKey];
+                      return (
+                        <div key={step.id} className="flex flex-col sm:flex-row gap-4 p-4 rounded-xl bg-cream-50 border border-cream-200">
+                          <TechniqueIllustration type={step.technique} />
+                          <div className="flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="font-bold">{step.title}</h3>
+                              <span className="text-xs px-2.5 py-0.5 rounded-full bg-sage-100 text-sage-700">{step.badge}</span>
+                            </div>
+                            <p className="text-sm">{step.summary}</p>
+                            <p className="text-xs text-terracotta-600 font-semibold">💡 {step.tip}</p>
+                            <label className="inline-flex items-center gap-2 pt-2 text-xs font-semibold cursor-pointer">
+                              <input type="checkbox" checked={checked} onChange={() => toggleCheck(checkKey)} />
+                              تم تنفيذ هذه الخطوة
+                            </label>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {tab === 'tools' && (
+              <section className="bg-white rounded-2xl border border-cream-200 p-5 space-y-3 shadow-sm">
+                <h2 className="text-lg font-bold text-sage-700">مقارنة الأدوات والبدائل</h2>
+                {TOOLS_CATALOG.map(tool => {
+                  const owned = data.ownedTools.includes(tool.id);
+                  const priority = tool.priorityFn(data.profile);
+                  return (
+                    <div key={tool.id} className="p-4 rounded-xl bg-cream-50 border border-cream-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="font-bold">{tool.name} <span className="text-xs px-2 py-0.5 rounded bg-sage-100 text-sage-700 mr-1">{priority}</span></div>
+                        <p className="text-sm text-espresso-800/80">{tool.desc}</p>
+                        {!owned && <p className="text-xs text-terracotta-600">البديل العملي: {tool.alternative}</p>}
+                      </div>
+                      <button onClick={() => toggleTool(tool.id)} className={`px-4 py-2 rounded-xl text-sm font-bold shrink-0 ${owned ? 'bg-sage-600 text-white' : 'bg-white border border-cream-200'}`}>
+                        {owned ? 'متوفرة لدي ✓' : 'أضف كمتوفرة'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </section>
+            )}
+
+            {tab === 'chat' && (
+              <section className="bg-white rounded-2xl border border-cream-200 p-5 space-y-4 shadow-sm">
+                <h2 className="text-lg font-bold text-sage-700">محادثة خُصلة (مخصصة للشعر مع ذاكرة)</h2>
+                <div className="space-y-3 max-h-96 overflow-y-auto p-2">
+                  {data.chatHistory.length === 0 && (
+                    <p className="text-sm text-espresso-800/60">اسألي عن روتينك، أو ارفعي صورة لخصلاتك لتحليلها.</p>
+                  )}
+                  {data.chatHistory.map((m, i) => (
+                    <div key={i} className={`p-3 rounded-xl text-sm max-w-[85%] ${m.role === 'user' ? 'bg-sage-600 text-white mr-auto' : 'bg-cream-100 text-espresso-800 ml-auto'}`}>
+                      {m.imagePreview && <img src={m.imagePreview} alt="معاينة" className="w-32 h-32 object-cover rounded-lg mb-2" />}
+                      <div className="whitespace-pre-wrap">{m.text}</div>
+                    </div>
+                  ))}
+                  {chatLoading && <div className="text-xs text-sage-700">جاري التفكير...</div>}
+                </div>
+                <div className="flex flex-wrap gap-2 items-center">
+                  <input value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendChat()} placeholder="اكتبي سؤالك عن الشعر..." className="flex-1 min-w-[200px] rounded-xl border border-cream-200 px-3 py-2 bg-cream-50" />
+                  <label className="px-3 py-2 rounded-xl bg-cream-100 border border-cream-200 text-sm cursor-pointer">
+                    📷 صورة
+                    <input type="file" accept="image/*" onChange={handleImageFile} className="hidden" />
+                  </label>
+                  <button onClick={sendChat} className="px-4 py-2 rounded-xl bg-sage-600 text-white font-bold">إرسال</button>
+                </div>
+              </section>
+            )}
+
+            {tab === 'history' && (
+              <section className="bg-white rounded-2xl border border-cream-200 p-5 space-y-4 shadow-sm">
+                <h2 className="text-lg font-bold text-sage-700">سجل تاريخ الشعر والتجارب</h2>
+                <form onSubmit={addLog} className="flex flex-wrap gap-2">
+                  <input value={logNote} onChange={e => setLogNote(e.target.value)} placeholder="مثال: جربت جل بذور الكتان مع ترطيب جيد" className="flex-1 min-w-[220px] rounded-xl border border-cream-200 px-3 py-2 bg-cream-50" />
+                  <select value={logRating} onChange={e => setLogRating(e.target.value)} className="rounded-xl border border-cream-200 px-3 py-2 bg-cream-50">
+                    <option value="good">ممتاز</option>
+                    <option value="ok">متوسط</option>
+                    <option value="bad">لم يناسبني</option>
+                  </select>
+                  <button className="px-4 py-2 rounded-xl bg-sage-600 text-white font-bold">حفظ</button>
+                </form>
+                <div className="space-y-2">
+                  {data.experienceLogs.map((l, i) => (
+                    <div key={i} className="p-3 rounded-xl bg-cream-50 border border-cream-200 text-sm flex justify-between">
+                      <span>{l.note}</span>
+                      <span className="text-xs text-espresso-800/60">{l.date}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {tab === 'settings' && (
+              <section className="bg-white rounded-2xl border border-cream-200 p-5 space-y-4 shadow-sm">
+                <h2 className="text-lg font-bold text-sage-700">إعدادات Gemini API والنسخ الاحتياطي</h2>
+                <div className="space-y-2">
+                  <label className="block text-sm font-bold">مفتاح Gemini API (يُحفظ محلياً)</label>
+                  <input type="password" value={data.settings.geminiApiKey} onChange={e => setData(prev => ({ ...prev, settings: { ...prev.settings, geminiApiKey: e.target.value } }))} placeholder="AIza..." className="w-full rounded-xl border border-cream-200 px-3 py-2 bg-cream-50" />
+                </div>
+                <div className="space-y-2">
+                  <label className="block text-sm font-bold">اسم النموذج</label>
+                  <input value={data.settings.geminiModel} onChange={e => setData(prev => ({ ...prev, settings: { ...prev.settings, geminiModel: e.target.value } }))} className="w-full rounded-xl border border-cream-200 px-3 py-2 bg-cream-50" />
+                </div>
+                <button onClick={() => { localStorage.removeItem(STORAGE_KEY); setData(DEFAULT_DATA); }} className="px-4 py-2 rounded-xl bg-terracotta-500 text-white font-bold text-sm">
+                  إعادة ضبط البيانات المحلية
+                </button>
+              </section>
+            )}
+          </main>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
